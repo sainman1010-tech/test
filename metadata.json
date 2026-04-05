@@ -1,0 +1,8 @@
+{
+  "name": "Remix: Remix: Papara Clone",
+  "description": "Papara-like wallet app with 10-digit account numbers, real-time transfers between users, transaction history, and card management.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ]
+}

@@ -1,0 +1,234 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile and balance information.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "photoURL": { "type": "string" },
+        "balance": { "type": "number" },
+        "accountNumber": { "type": "string", "description": "10-digit unique Papara number" },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "firstName": { "type": "string" },
+        "lastName": { "type": "string" },
+        "birthDate": { "type": "string" },
+        "tcId": { "type": "string" },
+        "phoneNumber": { "type": "string" },
+        "isVerified": { "type": "boolean" }
+      },
+      "required": ["uid", "email", "balance", "accountNumber", "createdAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "A financial transaction (send, receive, deposit, withdraw, payment).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "type": { "type": "string", "enum": ["send", "receive", "deposit", "withdraw", "payment"] },
+        "amount": { "type": "number" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "status": { "type": "string", "enum": ["completed", "pending", "failed"] },
+        "icon": { "type": "string" },
+        "recipientId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "amount", "title", "status", "createdAt"]
+    },
+    "Card": {
+      "title": "Card",
+      "description": "A physical or virtual Papara card.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "cardNumber": { "type": "string" },
+        "cardHolderName": { "type": "string" },
+        "expiryDate": { "type": "string" },
+        "cvv": { "type": "string" },
+        "type": { "type": "string", "enum": ["black", "lite", "virtual"] },
+        "status": { "type": "string", "enum": ["active", "frozen"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "cardNumber", "cardHolderName", "expiryDate", "cvv", "type", "status", "createdAt"]
+    },
+    "CompanyBankAccount": {
+      "title": "Company Bank Account",
+      "description": "Company bank accounts for deposits.",
+      "type": "object",
+      "properties": {
+        "bankName": { "type": "string" },
+        "accountName": { "type": "string" },
+        "iban": { "type": "string" },
+        "branchCode": { "type": "string" },
+        "accountNumber": { "type": "string" },
+        "logo": { "type": "string" }
+      },
+      "required": ["bankName", "accountName", "iban"]
+    },
+    "SystemSettings": {
+      "title": "System Settings",
+      "description": "Global application configuration.",
+      "type": "object",
+      "properties": {
+        "maintenanceMode": { "type": "boolean" },
+        "minDeposit": { "type": "number" },
+        "maxDeposit": { "type": "number" },
+        "minWithdraw": { "type": "number" },
+        "maxWithdraw": { "type": "number" },
+        "systemEmail": { "type": "string" },
+        "allowNewRegistrations": { "type": "boolean" },
+        "googlePayEnabled": { "type": "boolean" },
+        "cardPaymentEnabled": { "type": "boolean" }
+      }
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "A notification sent to a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "type": { "type": "string", "enum": ["info", "alert", "payment", "system"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "message", "type", "read", "createdAt"]
+    },
+    "SystemBankAccount": {
+      "title": "System Bank Account",
+      "description": "System bank accounts for deposits.",
+      "type": "object",
+      "properties": {
+        "bankName": { "type": "string" },
+        "accountHolder": { "type": "string" },
+        "iban": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bankName", "accountHolder", "iban", "status"]
+    },
+    "Campaign": {
+      "title": "Campaign",
+      "description": "Cashback or promotional campaign.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "cashbackPercentage": { "type": "number" },
+        "maxCashback": { "type": "number" },
+        "category": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "endDate": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "cashbackPercentage", "maxCashback", "category", "status", "endDate"]
+    },
+    "AuditLog": {
+      "title": "Audit Log",
+      "description": "System audit log entry.",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string" },
+        "adminEmail": { "type": "string" },
+        "details": { "type": "string" },
+        "type": { "type": "string", "enum": ["settings", "user", "security", "system"] },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["action", "adminEmail", "details", "type", "timestamp"]
+    },
+    "GamePin": {
+      "title": "Game Pin",
+      "description": "Game pin for sale.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "publisher": { "type": "string" },
+        "image": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "pins": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "amount": { "type": "number" },
+              "price": { "type": "number" }
+            }
+          }
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "publisher", "status", "pins"]
+    },
+    "Charity": {
+      "title": "Charity",
+      "description": "Charity for donations.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "image": { "type": "string" },
+        "category": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "totalDonated": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "description", "category", "status", "totalDonated"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Stores user profiles and balances."
+    },
+    "/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Stores all financial transactions."
+    },
+    "/cards/{cardId}": {
+      "schema": { "$ref": "#/entities/Card" },
+      "description": "Stores user cards."
+    },
+    "/company_bank_accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/CompanyBankAccount" },
+      "description": "Stores company bank accounts for deposits."
+    },
+    "/system_bank_accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/SystemBankAccount" },
+      "description": "Stores system bank accounts for deposits."
+    },
+    "/system/settings": {
+      "schema": { "$ref": "#/entities/SystemSettings" },
+      "description": "Global system configuration."
+    },
+    "/system_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SystemSettings" },
+      "description": "Global system configuration (new format)."
+    },
+    "/campaigns/{campaignId}": {
+      "schema": { "$ref": "#/entities/Campaign" },
+      "description": "Cashback campaigns."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "System audit logs."
+    },
+    "/game_pins/{pinId}": {
+      "schema": { "$ref": "#/entities/GamePin" },
+      "description": "Game pins."
+    },
+    "/charities/{charityId}": {
+      "schema": { "$ref": "#/entities/Charity" },
+      "description": "Charities."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "User notifications."
+    }
+  }
+}

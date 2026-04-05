@@ -1,0 +1,296 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId}
+    // Fields:
+    //   - uid: string (required, immutable)
+    //   - displayName: string (optional)
+    //   - email: string (required)
+    //   - photoURL: string (optional)
+    //   - balance: number (required)
+    //   - accountNumber: string (required, 10 digits)
+    //   - createdAt: timestamp (required, immutable)
+    //
+    // Collection: transactions
+    // Document ID: {transactionId}
+    // Fields:
+    //   - userId: string (required, immutable)
+    //   - type: string (required, immutable)
+    //   - amount: number (required, immutable)
+    //   - title: string (required, immutable)
+    //   - description: string (optional, immutable)
+    //   - status: string (required)
+    //   - icon: string (optional, immutable)
+    //   - createdAt: timestamp (required, immutable)
+    //   - recipientId: string (optional, for transfers)
+    //   - senderId: string (optional, for transfers)
+    //
+    // Collection: cards
+    // Document ID: {cardId}
+    // Fields:
+    //   - userId: string (required, immutable)
+    //   - cardNumber: string (required, immutable)
+    //   - cardHolderName: string (required, immutable)
+    //   - expiryDate: string (required, immutable)
+    //   - cvv: string (required, immutable)
+    //   - type: string (required, immutable)
+    //   - status: string (required)
+    //   - createdAt: timestamp (required, immutable)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "sadrazamm10@gmail.com" && request.auth.token.email_verified == true) ||
+          request.auth.token.email == "admin@cuzan.com");
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.userId;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) || request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) || request.resource.data.uid == resource.data.uid;
+    }
+
+    function userIdUnchanged() {
+      return !('userId' in request.resource.data) || request.resource.data.userId == request.auth.uid;
+    }
+
+    function userIdNotModified() {
+      return !('userId' in request.resource.data) || request.resource.data.userId == resource.data.userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return hasRequiredFields(['uid', 'email', 'balance', 'createdAt']) &&
+             data.uid is string && data.uid.size() > 0 && data.uid.size() < 100 &&
+             data.email is string && isValidEmail(data.email) && data.email.size() < 150 &&
+             data.balance is number && data.balance >= 0 &&
+             data.createdAt is timestamp &&
+             (!('accountNumber' in data) || (data.accountNumber is string && data.accountNumber.matches("^\\d{10}$"))) &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 100)) &&
+             (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1000)) &&
+             (!('firstName' in data) || (data.firstName is string)) &&
+             (!('lastName' in data) || (data.lastName is string)) &&
+             (!('birthDate' in data) || (data.birthDate is string)) &&
+             (!('tcId' in data) || (data.tcId is string)) &&
+             (!('phoneNumber' in data) || (data.phoneNumber is string)) &&
+             (!('isVerified' in data) || (data.isVerified is bool || data.isVerified is string));
+    }
+
+    function isValidTransaction(data) {
+      return hasRequiredFields(['userId', 'type', 'amount', 'title', 'status', 'createdAt']) &&
+             data.userId is string && data.userId.size() > 0 && data.userId.size() < 100 &&
+             data.type in ['send', 'receive', 'deposit', 'withdraw', 'payment'] &&
+             data.amount is number && data.amount > 0 &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 100 &&
+             data.status in ['completed', 'pending', 'failed'] &&
+             data.createdAt is timestamp &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 500)) &&
+             (!('icon' in data) || (data.icon is string && data.icon.size() <= 50)) &&
+             (!('recipientId' in data) || (data.recipientId is string)) &&
+             (!('senderId' in data) || (data.senderId is string));
+    }
+
+    function isValidCard(data) {
+      return hasRequiredFields(['userId', 'cardNumber', 'cardHolderName', 'expiryDate', 'cvv', 'type', 'status', 'createdAt']) &&
+             data.userId is string && data.userId.size() > 0 && data.userId.size() < 100 &&
+             data.cardNumber is string && data.cardNumber.size() >= 15 && data.cardNumber.size() <= 19 &&
+             data.cardHolderName is string && data.cardHolderName.size() > 0 && data.cardHolderName.size() <= 100 &&
+             data.expiryDate is string && data.expiryDate.size() == 5 &&
+             data.cvv is string && data.cvv.size() >= 3 && data.cvv.size() <= 4 &&
+             data.type in ['black', 'lite', 'virtual'] &&
+             data.status in ['active', 'frozen'] &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return hasRequiredFields(['userId', 'title', 'message', 'type', 'read', 'createdAt']) &&
+             data.userId is string && data.userId.size() > 0 &&
+             data.type in ['payment', 'offer', 'security', 'info', 'request'] &&
+             data.read is bool &&
+             data.createdAt is timestamp &&
+             (!('amount' in data) || (data.amount is number)) &&
+             (!('requesterUid' in data) || (data.requesterUid is string)) &&
+             (!('requesterName' in data) || (data.requesterName is string)) &&
+             (!('description' in data) || (data.description is string));
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      // Allow searching by accountNumber for authenticated users
+      allow get: if isAuthenticated();
+      allow list: if isAuthenticated();
+      
+      allow create: if (isOwner(userId) && isValidUser(request.resource.data) && uidUnchanged()) || isAdmin();
+      
+      allow update: if (isAuthenticated() && (
+        // Owner can update their own profile
+        (isOwner(userId) && isValidUser(request.resource.data) && uidNotModified() && areImmutableFieldsUnchanged(['createdAt'])) ||
+        // Others can only update balance (increment) for transfers
+        (!isOwner(userId) && 
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance']) &&
+         request.resource.data.balance > resource.data.balance)
+      )) || isAdmin();
+
+      allow delete: if isAdmin();
+    }
+
+    match /transactions/{transactionId} {
+      allow read: if (isAuthenticated() && resource.data.userId == request.auth.uid) || isAdmin();
+      allow create: if (isAuthenticated() && (
+        // Standard case: User creating their own transaction record
+        (request.resource.data.userId == request.auth.uid && isValidTransaction(request.resource.data)) ||
+        // Transfer case: Sender creating a deposit record for the recipient
+        (request.resource.data.type == 'deposit' && request.resource.data.senderId == request.auth.uid && isValidTransaction(request.resource.data))
+      )) || isAdmin();
+      allow update: if (isAuthenticated() && resource.data.userId == request.auth.uid && isValidTransaction(request.resource.data) && userIdNotModified() && areImmutableFieldsUnchanged(['userId', 'type', 'amount', 'title', 'description', 'icon', 'createdAt'])) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /cards/{cardId} {
+      allow read: if (isAuthenticated() && resource.data.userId == request.auth.uid) || isAdmin();
+      allow create: if (isAuthenticated() && request.resource.data.userId == request.auth.uid && isValidCard(request.resource.data) && userIdUnchanged()) || isAdmin();
+      allow update: if (isAuthenticated() && resource.data.userId == request.auth.uid && isValidCard(request.resource.data) && userIdNotModified() && areImmutableFieldsUnchanged(['userId', 'cardNumber', 'cardHolderName', 'expiryDate', 'cvv', 'type', 'createdAt'])) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /system_billers/{billerId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /system_insurance/{insuranceId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /system_giftcards/{giftCardId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /system_subscriptions/{subscriptionId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /company_bank_accounts/{accountId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /system_bank_accounts/{accountId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /system_settings/{settingId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /campaigns/{campaignId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /audit_logs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isAuthenticated(); // Or isAdmin depending on who generates logs. Let's allow authenticated to create logs if needed, or just admin. Usually backend creates logs, but here frontend might. Let's allow authenticated to create, admin to read.
+      allow update, delete: if false; // Logs should be immutable
+    }
+
+    match /game_pins/{pinId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /charities/{charityId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if (isAuthenticated() && resource.data.userId == request.auth.uid) || isAdmin();
+      allow create: if (isAuthenticated() && isValidNotification(request.resource.data) && (
+        // User can create their own notification
+        (request.resource.data.userId == request.auth.uid) ||
+        // System/Other user can create a notification for a recipient (e.g. on transfer or request)
+        (request.resource.data.type in ['payment', 'request'])
+      )) || isAdmin();
+      allow update: if (isAuthenticated() && resource.data.userId == request.auth.uid && 
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])) || isAdmin();
+      allow delete: if (isAuthenticated() && resource.data.userId == request.auth.uid) || isAdmin();
+    }
+
+    match /system/settings {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /verification_requests/{requestId} {
+      allow read: if (isAuthenticated() && resource.data.userId == request.auth.uid) || isAdmin();
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow update: if (isAuthenticated() && resource.data.userId == request.auth.uid) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /support_requests/{requestId} {
+      allow read: if (isAuthenticated() && resource.data.userId == request.auth.uid) || isAdmin();
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow update: if (isAuthenticated() && resource.data.userId == request.auth.uid) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /support_chats/{userId}/messages/{messageId} {
+      allow read: if (isAuthenticated() && userId == request.auth.uid) || isAdmin();
+      allow create: if (isAuthenticated() && userId == request.auth.uid) || isAdmin();
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+  }
+}
